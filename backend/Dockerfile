@@ -10,6 +10,14 @@ FROM base AS deps
 COPY backend/requirements.txt .
 RUN pip install -r requirements.txt
 
+# Local face verification models for the Advance Mode likeness check (OpenCV Zoo, Apache-2.0)
+ENV FACE_MODELS_DIR=/srv/models
+RUN mkdir -p /srv/models && cd /srv/models \
+    && curl -fsSLo face_detection_yunet_2023mar.onnx \
+       https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx \
+    && curl -fsSLo face_recognition_sface_2021dec.onnx \
+       https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx
+
 FROM deps AS test
 COPY backend/requirements-dev.txt .
 RUN pip install pytest ruff

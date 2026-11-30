@@ -8,22 +8,16 @@ from pydantic import BaseModel, Field
 from app.agents import gap, persona, safety
 from app.core.consent import cloud_scope
 from app.core.store import get_store, load_upload
-from app.llm.claude import ask_json
-from app.skills.vision import identity_similarity
+from app.skills import face_id
 
 router = APIRouter(prefix="/advance", tags=["advance-mode"])
 NUDGE_AFTER = 3
 
 
 def _likeness(selfie_img, photo_img) -> dict:
-    res = ask_json("You verify whether two photos show the same adult person for a consent check. Do not identify them.",
-                   'Are image 1 (enrolled selfie) and image 2 the same person? JSON {"same_person": bool, "confidence": 0-1}',
-                   [selfie_img, photo_img], fast=True, max_tokens=200)
-    if isinstance(res, dict) and "same_person" in res:
-        return {"verified": bool(res["same_person"]) and float(res.get("confidence", 0)) >= 0.6, "method": "claude-vision",
-                "confidence": res.get("confidence")}
-    sim = identity_similarity(np.asarray(selfie_img), np.asarray(photo_img))
-    return {"verified": sim is not None and sim >= 0.6, "method": "structural-proxy", "confidence": sim}
+    # Local face embeddings only. Claude declines biometric face matching, and the structural proxy in
+    # skills.vision only compares an image with its own edit, so it rejects genuine cross-photo matches.
+    return face_id.verify(np.asarray(selfie_img.convert("RGB")), np.asarray(photo_img.convert("RGB")))
 
 
 @router.get("/catalogue/{kind}")
@@ -51,8 +45,13 @@ async def start(file: UploadFile = File(...), selfie: UploadFile | None = File(N
     likeness = {"verified": False, "method": "none"}
     if selfie is not None:
         s_img, _ = load_upload(await selfie.read())
-        with cloud_scope(cloud_allowed):
-            likeness = _likeness(s_img, img)
+        likeness = _likeness(s_img, img)
+        if likeness["method"] == "unavailable":
+            raise HTTPException(503, "The likeness check is temporarily unavailable. Please try again later.")
+        if likeness["reason"] == "no_face_in_selfie":
+            raise HTTPException(422, "We couldn't find a face in your selfie. Please retake it facing the camera in good light.")
+        if likeness["reason"] == "no_face_in_photo":
+            raise HTTPException(422, "We couldn't find a clear face in the photo to match against your selfie.")
         if not likeness["verified"]:
             raise HTTPException(403, "The photo doesn't match your enrolled selfie. Advance Mode is for your own likeness only.")
     store = get_store()

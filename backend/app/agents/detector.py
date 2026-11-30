@@ -65,6 +65,31 @@ def _heuristics(rgb: np.ndarray) -> tuple[list[dict], dict]:
     return out, {"scene_type": scene, "people_count": len(m.faces), "metrics": m.as_dict()}
 
 
+_SEVERITY_WORDS = {"none": 0, "minimal": 10, "very low": 10, "low": 25, "minor": 25, "mild": 25, "slight": 25,
+                   "moderate": 50, "medium": 50, "high": 75, "major": 75, "significant": 75, "severe": 90,
+                   "very high": 90, "critical": 95, "extreme": 95}
+
+
+def _severity(value, default: int = 40) -> int:
+    """Coerce an LLM severity (int, float, "70", "70%", 0..1 fraction or a word like "medium") to 0..100."""
+    if isinstance(value, bool):
+        return default
+    if isinstance(value, str):
+        s = value.strip().lower().rstrip("%").strip()
+        if s in _SEVERITY_WORDS:
+            return _SEVERITY_WORDS[s]
+        try:
+            value = float(s)
+        except ValueError:
+            return default
+    if isinstance(value, int | float):
+        v = float(value)
+        if 0 < v <= 1 and not float(v).is_integer():
+            v *= 100   # 0.7 → 70
+        return int(np.clip(round(v), 0, 100))
+    return default
+
+
 def detect(img: Image.Image) -> dict:
     rgb = np.asarray(img)
     found, ctx = _heuristics(rgb)
@@ -72,18 +97,22 @@ def detect(img: Image.Image) -> dict:
         "You are the Deficiency Detector agent. Follow the image-deficiency-detection skill: "
         "be precise, kind and non-judgemental; only report visible issues.",
         "Analyse this photo. Taxonomy ids allowed: " + ", ".join(TAXONOMY) +
-        '. Return {"scene_type":..., "people_count":..., "deficiencies":[{"type","severity","region","explanation"}]}',
+        '. Return {"scene_type":..., "people_count":..., "deficiencies":[{"type","severity","region","explanation"}]}. '
+        "severity must be an integer from 0 (none) to 100 (severe).",
         [img],
     )
     if isinstance(llm, dict):
         ctx["scene_type"] = llm.get("scene_type", ctx["scene_type"])
         ctx["source"] = "cv+claude-vision"
         by_type = {d["type"]: d for d in found}
-        for d in llm.get("deficiencies", []):
+        defs = llm.get("deficiencies")
+        for d in defs if isinstance(defs, list) else []:
+            if not isinstance(d, dict):
+                continue
             t = d.get("type")
             if t not in TAXONOMY:
                 continue
-            d = {"type": t, "severity": int(d.get("severity", 40)), "region": d.get("region", "global"),
+            d = {"type": t, "severity": _severity(d.get("severity")), "region": str(d.get("region") or "global"),
                  "explanation": str(d.get("explanation", ""))[:160], "source": "vision-llm"}
             if t in by_type:  # fuse: take the max severity, prefer the LLM's wording
                 by_type[t]["severity"] = max(by_type[t]["severity"], d["severity"])
