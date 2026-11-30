@@ -34,18 +34,24 @@ def _models():
     return _local.det, _local.rec
 
 
-def _embedding(rgb: np.ndarray) -> np.ndarray | None:
+def _embeddings(rgb: np.ndarray) -> tuple[list[np.ndarray], int] | None:
+    """Embeddings of the largest face, as captured and mirrored (front cameras often save mirrored selfies)."""
     det, rec = _models()
     bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
     scale = min(1.0, 1280 / max(bgr.shape[:2]))
     if scale < 1.0:
         bgr = cv2.resize(bgr, None, fx=scale, fy=scale)
-    det.setInputSize((bgr.shape[1], bgr.shape[0]))
-    _, faces = det.detect(bgr)
-    if faces is None or len(faces) == 0:
+    out = []
+    for img in (bgr, cv2.flip(bgr, 1)):
+        det.setInputSize((img.shape[1], img.shape[0]))
+        _, faces = det.detect(img)
+        if faces is None or len(faces) == 0:
+            continue
+        face = max(faces, key=lambda f: f[2] * f[3])   # largest face
+        out.append((rec.feature(rec.alignCrop(img, face)), int(face[2])))
+    if not out:
         return None
-    face = max(faces, key=lambda f: f[2] * f[3])   # largest face
-    return rec.feature(rec.alignCrop(bgr, face))
+    return [e for e, _ in out], out[0][1]
 
 
 def verify(selfie_rgb: np.ndarray, photo_rgb: np.ndarray) -> dict:
@@ -53,13 +59,16 @@ def verify(selfie_rgb: np.ndarray, photo_rgb: np.ndarray) -> dict:
     if not available():
         return {"verified": False, "method": "unavailable", "confidence": None, "reason": "models_missing"}
     try:
-        a, b = _embedding(selfie_rgb), _embedding(photo_rgb)
+        a, b = _embeddings(selfie_rgb), _embeddings(photo_rgb)
     except cv2.error as exc:
         log.warning("face verification failed: %s", exc)
         return {"verified": False, "method": "unavailable", "confidence": None, "reason": "error"}
     if a is None or b is None:
+        log.info("likeness: no face in %s", "selfie" if a is None else "photo")
         return {"verified": False, "method": "sface", "confidence": None,
                 "reason": "no_face_in_selfie" if a is None else "no_face_in_photo"}
     _, rec = _models()
-    cos = float(rec.match(a, b, cv2.FaceRecognizerSF_FR_COSINE))
+    # mirror-tolerant: best match of the photo against the selfie as captured or flipped
+    cos = max(float(rec.match(ea, eb, cv2.FaceRecognizerSF_FR_COSINE)) for ea in a[0] for eb in b[0][:1])
+    log.info("likeness: cosine=%.3f threshold=%.3f selfie_face_px=%d photo_face_px=%d", cos, COSINE_SAME, a[1], b[1])
     return {"verified": cos >= COSINE_SAME, "method": "sface", "confidence": round(cos, 3), "reason": None}

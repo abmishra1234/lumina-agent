@@ -78,9 +78,14 @@ def ask_json(
             messages=[{"role": "user", "content": content}],
         )
         text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
-        return extract_json(text)
-    except Exception as exc:  # network, auth, parsing – never break the loop
+    except Exception as exc:  # network, auth – never break the loop
         log.warning("claude ask_json failed: %s", exc)
+        return None
+    try:
+        return extract_json(text)
+    except Exception as exc:  # parsing
+        log.warning("claude ask_json failed: %s (stop_reason=%s, output=%r)", exc, getattr(msg, "stop_reason", None),
+                    text[:300])
         return None
 
 

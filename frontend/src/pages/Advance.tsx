@@ -1,7 +1,7 @@
 import { HeartHandshake, Printer, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CompareSlider } from "../components/CompareSlider";
-import { Dropzone } from "../components/Dropzone";
+import { PhotoPicker } from "../components/PhotoPicker";
 import { PublishSheet } from "../components/PublishSheet";
 import { Button, Field, Modal, Segmented, Toggle, cx, inputCls, useToast } from "../components/ui";
 import { api } from "../lib/api";
@@ -28,6 +28,8 @@ export default function Advance({ go }: { go: (p: string) => void }) {
   const [cloud, setCloud] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [selfie, setSelfie] = useState<File | null>(null);
+  const [vaultSelfie, setVaultSelfie] = useState<File | null>(null);
+  const selfieFromVault = selfie !== null && selfie === vaultSelfie;
   const [session, setSession] = useState<any>(null);
   const [picked, setPicked] = useState<Record<string, Level>>({});
   const [useMetrics, setUseMetrics] = useState(false);
@@ -38,7 +40,12 @@ export default function Advance({ go }: { go: (p: string) => void }) {
   const [publish, setPublish] = useState(false);
 
   useEffect(() => {
-    if (unlocked) vault.getBlob("enrolled_selfie").then((b) => b && setSelfie(new File([b], "selfie.jpg", { type: b.type })));
+    if (unlocked) vault.getBlob("enrolled_selfie").then((b) => {
+      if (!b) return;
+      const f = new File([b], "selfie.jpg", { type: b.type });
+      setVaultSelfie(f);
+      setSelfie((cur) => cur ?? f);
+    });
   }, [unlocked]);
 
   const begin = async () => {
@@ -102,15 +109,11 @@ export default function Advance({ go }: { go: (p: string) => void }) {
               <Segmented label="Catalogue" value={kind} onChange={setKind} options={[{ value: "men", label: "Men" }, { value: "women", label: "Women" }, { value: "neutral", label: "Everyone" }]} />
             </Field>
           </div>
-          {photo ? (
-            <div className="flex items-center gap-4 rounded-2xl bg-dusk-950/50 p-3">
-              <img src={URL.createObjectURL(photo)} alt="Your photo" className="size-20 rounded-xl object-cover" />
-              <div className="text-sm"><p>{photo.name}</p><button className="text-haze underline" onClick={() => setPhoto(null)}>Choose another</button></div>
-            </div>
-          ) : <Dropzone compact onFile={setPhoto}><p className="font-semibold">Your full or half-body photo</p></Dropzone>}
-          <Field label="Selfie for likeness check" hint={selfie ? "Using your enrolled selfie from the vault." : "Optional but recommended. It's kept only in your vault on this device."}>
-            <input type="file" accept="image/*" capture="user" className="text-sm text-haze file:mr-3 file:rounded-full file:border-0 file:bg-dusk-700 file:px-4 file:py-2 file:text-paper" onChange={(e) => setSelfie(e.target.files?.[0] ?? null)} />
-          </Field>
+          <PhotoPicker label="Today's photo (full or half body)" guide="body" file={photo} onFile={setPhoto}
+            hint="This is your starting point. Take one now or upload a recent photo of just you." />
+          <PhotoPicker label="Selfie for likeness check" guide="face" file={selfie} onFile={setSelfie}
+            badge={selfieFromVault ? "Saved selfie from your vault" : undefined}
+            hint={selfieFromVault ? "Not matching? Take today's selfie, facing the camera in good light." : "Optional but recommended. It's kept only in your vault on this device."} />
           <Toggle checked={cloud} onChange={setCloud} label="Allow cloud generation for this session" hint="Body and face refinements need the generative model. Without it, only skin and under-eye refreshes run on-device." />
           <label className="flex items-start gap-3 rounded-2xl border border-paper/10 p-4 text-sm">
             <input type="checkbox" className="mt-1 size-4 accent-[var(--color-sun)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />

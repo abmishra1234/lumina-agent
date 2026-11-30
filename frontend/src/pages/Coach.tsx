@@ -1,5 +1,6 @@
 import { CalendarPlus, Camera, ShoppingBag } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PhotoPicker } from "../components/PhotoPicker";
 import { VaultGate } from "../components/VaultGate";
 import { Button, Field, Meter, Modal, Segmented, cx, inputCls, useToast } from "../components/ui";
 import { api } from "../lib/api";
@@ -245,12 +246,26 @@ function Progress({ plan, gap, checkins, setCheckins }: { plan: CoachPlan; gap: 
   const toast = useToast();
   const [form, setForm] = useState<CheckIn>({ date: new Date().toISOString().slice(0, 10), sessions_done: plan.days_per_week });
   const [report, setReport] = useState<any>(null);
-  const add = async (photo?: File) => {
-    const next = [...checkins.filter((c) => c.date !== form.date), form].sort((a, b) => a.date.localeCompare(b.date));
-    await vault.put("checkins", next);
-    if (photo) await vault.putBlob(`checkin:${form.date}`, photo);
-    setCheckins(next);
-    toast("Check-in saved on this device.");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photosVersion, setPhotosVersion] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const add = async () => {
+    setSaving(true);
+    try {
+      const next = [...checkins.filter((c) => c.date !== form.date), form].sort((a, b) => a.date.localeCompare(b.date));
+      await vault.put("checkins", next);
+      if (photo) {
+        await vault.putBlob(`checkin:${form.date}`, photo);
+        setPhoto(null);
+        setPhotosVersion((v) => v + 1);
+      }
+      setCheckins(next);
+      toast(photo ? "Check-in and photo saved on this device." : "Check-in saved on this device.");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setSaving(false);
+    }
   };
   const run = async () => setReport(await api.coachProgress({ plan, checkins, gap_report: gap ?? {} }));
   return (
@@ -264,18 +279,15 @@ function Progress({ plan, gap, checkins, setCheckins }: { plan: CoachPlan; gap: 
           <Field label="Weight (kg)"><input className={inputCls} inputMode="decimal" value={form.weight_kg ?? ""} onChange={(e) => setForm({ ...form, weight_kg: Number(e.target.value) || undefined })} /></Field>
           <Field label="Waist (cm)"><input className={inputCls} inputMode="decimal" value={form.waist_cm ?? ""} onChange={(e) => setForm({ ...form, waist_cm: Number(e.target.value) || undefined })} /></Field>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-control)] border border-paper/10 bg-dusk-700/60 px-4 py-2.5 text-sm">
-            <Camera size={16} /> Add photo and save
-            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => add(e.target.files?.[0])} />
-          </label>
-          <Button variant="sun" onClick={() => add()}>Save check-in</Button>
-        </div>
+        <PhotoPicker label="Progress photo (optional)" guide="body" file={photo} onFile={setPhoto} cameraTitle="This week's progress photo"
+          hint="Use the 3s timer and the same pose each week so photos line up. Photos stay encrypted on this device." />
+        <Button variant="sun" className="w-full" onClick={add} loading={saving}>{photo ? <><Camera size={16} /> Save check-in with photo</> : "Save check-in"}</Button>
         <ul className="space-y-1 text-sm text-haze">{checkins.slice(-6).reverse().map((c) => <li key={c.date}>{c.date}: {c.weight_kg ?? "–"} kg, {c.waist_cm ?? "–"} cm, {c.sessions_done} sessions</li>)}</ul>
       </div>
       <div className="pane p-6">
         <div className="flex items-center justify-between"><h2 className="font-semibold">Progress report</h2><Button onClick={run} disabled={!checkins.length}>Update report</Button></div>
-        {!report ? <p className="mt-6 text-haze">Save at least one check-in, then update your report.</p> : report.message ? <p className="mt-6 text-haze">{report.message}</p> : (
+        <PhotoTimeline version={photosVersion} />
+        {!report ? <p className="mt-6 text-haze">{checkins.length ? "Select Update report to see your trends." : "Save at least one check-in, then update your report."}</p> : report.message ? <p className="mt-6 text-haze">{report.message}</p> : (
           <div className="mt-4 space-y-5">
             <Spark values={report.weight_trend.map((w: any) => w.weight_kg).filter(Boolean)} />
             <div className="grid grid-cols-3 gap-4">
@@ -291,6 +303,55 @@ function Progress({ plan, gap, checkins, setCheckins }: { plan: CoachPlan; gap: 
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Check-in photos from the vault: first vs latest, plus a dated strip. */
+function PhotoTimeline({ version }: { version: number }) {
+  const [photos, setPhotos] = useState<{ date: string; url: string }[]>([]);
+  const [sel, setSel] = useState<string | null>(null);
+  useEffect(() => {
+    let urls: string[] = [];
+    let cancelled = false;
+    (async () => {
+      const keys = (await vault.keys()).filter((k) => k.startsWith("checkin:")).sort();
+      const out: { date: string; url: string }[] = [];
+      for (const k of keys) {
+        const b = await vault.getBlob(k);
+        if (b) out.push({ date: k.slice(8), url: URL.createObjectURL(b) });
+      }
+      urls = out.map((p) => p.url);
+      if (cancelled) return urls.forEach(URL.revokeObjectURL);
+      setPhotos(out);
+    })();
+    return () => { cancelled = true; urls.forEach(URL.revokeObjectURL); };
+  }, [version]);
+  if (!photos.length) return null;
+  const first = photos[0];
+  const latest = photos.find((p) => p.date === sel) ?? photos[photos.length - 1];
+  const fmt = (d: string) => new Date(`${d}T00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return (
+    <div className="mt-4 space-y-3">
+      <p className="text-sm text-haze">Progress photos</p>
+      <div className="grid grid-cols-2 gap-3">
+        {(photos.length > 1 ? [["Start", first], [latest === first ? "Start" : "Latest", latest]] as const : [["Start", first]] as const).map(([label, p], i) => (
+          <figure key={i} className="overflow-hidden rounded-2xl bg-dusk-950">
+            <img src={p.url} alt={`Progress photo ${fmt(p.date)}`} className="aspect-[3/4] w-full object-cover" />
+            <figcaption className="px-3 py-2 text-xs"><span className="font-semibold">{label}</span> <span className="text-haze">· {fmt(p.date)}</span></figcaption>
+          </figure>
+        ))}
+      </div>
+      {photos.length > 2 && (
+        <div className="flex gap-2 overflow-x-auto pb-1" role="list" aria-label="All progress photos">
+          {photos.map((p) => (
+            <button key={p.date} role="listitem" onClick={() => setSel(p.date)} aria-pressed={p.date === latest.date}
+              className={cx("shrink-0 overflow-hidden rounded-xl border-2", p.date === latest.date ? "border-sun" : "border-transparent")}>
+              <img src={p.url} alt={fmt(p.date)} className="size-14 object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
