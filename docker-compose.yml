@@ -1,0 +1,29 @@
+name: lumina-agent
+
+services:
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile, target: runtime }
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      HOME: /tmp                       # Claude Agent SDK CLI writes its config here
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:8080}
+    volumes:
+      - lumina-ephemeral:/data          # encrypted, auto-purged working copies + checkpoints
+    tmpfs: [/tmp]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  web:
+    build: { context: ./frontend }
+    ports: ["8080:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    read_only: true
+    tmpfs: [/var/cache/nginx, /var/run, /tmp]
+    restart: unless-stopped
+
+volumes:
+  lumina-ephemeral:

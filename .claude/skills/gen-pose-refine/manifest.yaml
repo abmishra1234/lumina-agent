@@ -1,0 +1,27 @@
+id: gen-pose-refine
+name: Pose & presence refinement
+version: 1.0.0
+tasks:
+- lost_pose
+- slouching
+- awkward_hands
+- closed_eyes
+- looking_away
+- stiff_stance
+- posture
+tier: cloud
+provider: gemini
+model: gemini-2.5-flash-image (configurable)
+licence: Google Gemini API ToS (commercial)
+commercial_use: true
+cost: 0.6
+privacy_risk: 0.5
+eval:
+  quality: 0.8
+  identity: 0.86
+latency_ms: 9000
+fallbacks: []
+intensities:
+- subtle
+- balanced
+- bold

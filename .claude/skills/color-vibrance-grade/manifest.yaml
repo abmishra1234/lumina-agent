@@ -1,0 +1,25 @@
+id: color-vibrance-grade
+name: Vibrance & cinematic grade
+version: 1.0.0
+tasks:
+- dull_colors
+- washed_out
+- vibrance
+- cinematic_grade
+- warmth
+tier: device
+provider: opencv
+model: opencv-5.x classical pipeline
+licence: Apache-2.0
+commercial_use: true
+cost: 0.0
+privacy_risk: 0.0
+eval:
+  quality: 0.68
+  identity: 0.99
+latency_ms: 40
+fallbacks: []
+intensities:
+- subtle
+- balanced
+- bold

@@ -1,0 +1,21 @@
+id: gen-persona-transform
+name: Persona (face & body) transformation
+version: 1.0.0
+tasks:
+- persona_transform
+tier: cloud
+provider: gemini
+model: gemini-2.5-flash-image (configurable)
+licence: Google Gemini API ToS (commercial)
+commercial_use: true
+cost: 0.6
+privacy_risk: 0.5
+eval:
+  quality: 0.85
+  identity: 0.87
+latency_ms: 12000
+fallbacks: []
+intensities:
+- subtle
+- balanced
+- bold

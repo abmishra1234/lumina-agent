@@ -1,0 +1,22 @@
+id: denoise-nlm
+name: Denoise & artefact removal
+version: 1.0.0
+tasks:
+- noise
+- jpeg_artifacts
+tier: device
+provider: opencv
+model: opencv-5.x classical pipeline
+licence: Apache-2.0
+commercial_use: true
+cost: 0.0
+privacy_risk: 0.0
+eval:
+  quality: 0.7
+  identity: 0.96
+latency_ms: 400
+fallbacks: []
+intensities:
+- subtle
+- balanced
+- bold

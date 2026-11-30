@@ -1,0 +1,23 @@
+id: gen-colorize
+name: Colourisation
+version: 1.0.0
+tasks:
+- black_and_white
+- colorize
+tier: cloud
+provider: gemini
+model: gemini-2.5-flash-image (configurable)
+licence: Google Gemini API ToS (commercial)
+commercial_use: true
+cost: 0.6
+privacy_risk: 0.5
+eval:
+  quality: 0.84
+  identity: 0.94
+latency_ms: 7000
+fallbacks:
+- restoration-classic
+intensities:
+- subtle
+- balanced
+- bold

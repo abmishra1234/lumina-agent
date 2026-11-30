@@ -1,0 +1,23 @@
+id: background-bokeh
+name: Background blur (bokeh)
+version: 1.0.0
+tasks:
+- clutter
+- background_blur
+- ugly_backdrop
+tier: device
+provider: opencv
+model: opencv-5.x classical pipeline
+licence: Apache-2.0
+commercial_use: true
+cost: 0.0
+privacy_risk: 0.0
+eval:
+  quality: 0.62
+  identity: 0.99
+latency_ms: 600
+fallbacks: []
+intensities:
+- subtle
+- balanced
+- bold

@@ -1,0 +1,25 @@
+id: lowlight-retinex
+name: Low-light & shadow lift
+version: 1.0.0
+tasks:
+- low_light
+- underexposure
+- crushed_shadows
+- shadow_lift
+tier: device
+provider: opencv
+model: opencv-5.x classical pipeline
+licence: Apache-2.0
+commercial_use: true
+cost: 0.0
+privacy_risk: 0.0
+eval:
+  quality: 0.72
+  identity: 0.97
+latency_ms: 120
+fallbacks:
+- tone-hdr
+intensities:
+- subtle
+- balanced
+- bold

@@ -1,0 +1,24 @@
+id: sharpen-deblur
+name: Deblur & sharpen
+version: 1.0.0
+tasks:
+- motion_blur
+- out_of_focus
+- camera_shake
+- sharpen
+tier: device
+provider: opencv
+model: opencv-5.x classical pipeline
+licence: Apache-2.0
+commercial_use: true
+cost: 0.0
+privacy_risk: 0.0
+eval:
+  quality: 0.58
+  identity: 0.97
+latency_ms: 60
+fallbacks: []
+intensities:
+- subtle
+- balanced
+- bold

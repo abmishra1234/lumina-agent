@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* Lumina design tokens — "dusk into golden hour" */
+@theme {
+  --color-dusk-950: #12132a;
+  --color-dusk-900: #191a2e;
+  --color-dusk-800: #212342;
+  --color-dusk-700: #2c2f57;
+  --color-dusk-600: #3b3f70;
+  --color-haze: #a9a7c8;
+  --color-paper: #f5f1ff;
+  --color-sun: #ffc566;
+  --color-sun-soft: #ffe3a8;
+  --color-rose: #f39bb0;
+  --color-mint: #8fe3c4;
+  --color-alarm: #ff8a7a;
+
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-pane: 22px;
+  --radius-control: 12px;
+}
+
+:root {
+  color-scheme: dark;
+  background: var(--color-dusk-900);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  /* the sky slowly warms toward the bottom: dusk → horizon glow */
+  background:
+    radial-gradient(1200px 520px at 70% 115%, rgba(255, 197, 102, 0.13), transparent 60%),
+    radial-gradient(900px 480px at 10% 110%, rgba(243, 155, 176, 0.09), transparent 60%),
+    var(--color-dusk-900);
+  background-attachment: fixed;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 85;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+}
+
+/* the one bold element: the light beam on the compare slider */
+.beam {
+  background: linear-gradient(180deg, transparent, var(--color-sun-soft) 20%, var(--color-sun) 50%, var(--color-sun-soft) 80%, transparent);
+  box-shadow: 0 0 18px 4px rgba(255, 197, 102, 0.55), 0 0 60px 14px rgba(255, 197, 102, 0.18);
+}
+
+.pane {
+  background: color-mix(in oklab, var(--color-dusk-800) 88%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-paper) 8%, transparent);
+  border-radius: var(--radius-pane);
+  backdrop-filter: blur(14px);
+}
+
+.checker {
+  background-image: conic-gradient(#23254a 25%, #1d1f3f 0 50%, #23254a 0 75%, #1d1f3f 0);
+  background-size: 22px 22px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-sun);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+input[type="range"] { accent-color: var(--color-sun); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+::selection { background: var(--color-sun); color: var(--color-dusk-900); }

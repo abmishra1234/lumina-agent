@@ -1,0 +1,24 @@
+id: gen-outpaint
+name: Canvas extension
+version: 1.0.0
+tasks:
+- cut_limbs
+- tight_framing
+- outpaint
+tier: cloud
+provider: gemini
+model: gemini-2.5-flash-image (configurable)
+licence: Google Gemini API ToS (commercial)
+commercial_use: true
+cost: 0.6
+privacy_risk: 0.5
+eval:
+  quality: 0.78
+  identity: 0.95
+latency_ms: 9000
+fallbacks:
+- smart-crop-thirds
+intensities:
+- subtle
+- balanced
+- bold

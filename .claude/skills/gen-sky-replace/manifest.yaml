@@ -1,0 +1,22 @@
+id: gen-sky-replace
+name: Sky replacement
+version: 1.0.0
+tasks:
+- boring_sky
+tier: cloud
+provider: gemini
+model: gemini-2.5-flash-image (configurable)
+licence: Google Gemini API ToS (commercial)
+commercial_use: true
+cost: 0.6
+privacy_risk: 0.5
+eval:
+  quality: 0.84
+  identity: 0.97
+latency_ms: 7000
+fallbacks:
+- color-vibrance-grade
+intensities:
+- subtle
+- balanced
+- bold

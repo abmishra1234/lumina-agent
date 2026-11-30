@@ -1,0 +1,23 @@
+id: subject-pop
+name: Subject pop
+version: 1.0.0
+tasks:
+- dull_figure
+- low_subject_contrast
+- subject_pop
+tier: device
+provider: opencv
+model: opencv-5.x classical pipeline
+licence: Apache-2.0
+commercial_use: true
+cost: 0.0
+privacy_risk: 0.0
+eval:
+  quality: 0.66
+  identity: 0.98
+latency_ms: 80
+fallbacks: []
+intensities:
+- subtle
+- balanced
+- bold

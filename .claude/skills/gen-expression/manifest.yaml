@@ -1,0 +1,23 @@
+id: gen-expression
+name: Expression & freshness
+version: 1.0.0
+tasks:
+- flat_expression
+- tired_look
+tier: cloud
+provider: gemini
+model: gemini-2.5-flash-image (configurable)
+licence: Google Gemini API ToS (commercial)
+commercial_use: true
+cost: 0.6
+privacy_risk: 0.5
+eval:
+  quality: 0.78
+  identity: 0.86
+latency_ms: 8000
+fallbacks:
+- portrait-retouch-fs
+intensities:
+- subtle
+- balanced
+- bold

@@ -1,0 +1,24 @@
+id: gen-object-removal
+name: Object & photobomber removal
+version: 1.0.0
+tasks:
+- clutter
+- photobombers
+- unwanted_objects
+tier: cloud
+provider: gemini
+model: gemini-2.5-flash-image (configurable)
+licence: Google Gemini API ToS (commercial)
+commercial_use: true
+cost: 0.6
+privacy_risk: 0.5
+eval:
+  quality: 0.86
+  identity: 0.95
+latency_ms: 7000
+fallbacks:
+- background-bokeh
+intensities:
+- subtle
+- balanced
+- bold

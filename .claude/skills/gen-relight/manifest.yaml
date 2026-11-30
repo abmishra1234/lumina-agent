@@ -1,0 +1,26 @@
+id: gen-relight
+name: AI relighting
+version: 1.0.0
+tasks:
+- relight
+- harsh_flash
+- backlit_subject
+- uneven_face_lighting
+- low_light
+tier: cloud
+provider: gemini
+model: gemini-2.5-flash-image (configurable)
+licence: Google Gemini API ToS (commercial)
+commercial_use: true
+cost: 0.6
+privacy_risk: 0.5
+eval:
+  quality: 0.88
+  identity: 0.9
+latency_ms: 7000
+fallbacks:
+- lowlight-retinex
+intensities:
+- subtle
+- balanced
+- bold

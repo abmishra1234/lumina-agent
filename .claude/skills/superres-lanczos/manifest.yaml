@@ -1,0 +1,22 @@
+id: superres-lanczos
+name: Super-resolution 2x/4x
+version: 1.0.0
+tasks:
+- low_resolution
+- super_resolution
+tier: device
+provider: opencv
+model: opencv-5.x classical pipeline
+licence: Apache-2.0
+commercial_use: true
+cost: 0.0
+privacy_risk: 0.0
+eval:
+  quality: 0.55
+  identity: 0.99
+latency_ms: 200
+fallbacks: []
+intensities:
+- subtle
+- balanced
+- bold

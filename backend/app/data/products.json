@@ -1,0 +1,17 @@
+[
+ {"id":"band-set","name":"Resistance band set (5 levels)","category":"equipment","tags":["home","strength","arms","legs_glutes","core_abs","waist_toning"],"price_inr":899,"label":"Affiliate","partner":"Partner store","url":"https://example.com/p/band-set"},
+ {"id":"dumbbells-adj","name":"Adjustable dumbbells 2–10 kg","category":"equipment","tags":["home","strength","arms","chest","physique_athletic"],"price_inr":3499,"label":"Affiliate","partner":"Partner store","url":"https://example.com/p/dumbbells"},
+ {"id":"yoga-mat","name":"6 mm non-slip yoga mat","category":"equipment","tags":["home","outdoor","core_abs","waist_toning","posture","gentle"],"price_inr":799,"label":"Own brand","partner":"Lumina","url":"https://example.com/p/mat"},
+ {"id":"skipping-rope","name":"Speed skipping rope","category":"equipment","tags":["home","outdoor","cardio","physique_lean"],"price_inr":349,"label":"Affiliate","partner":"Partner store","url":"https://example.com/p/rope"},
+ {"id":"step-tracker","name":"Fitness band (steps, sleep, HR)","category":"wearable","tags":["lifestyle","gentle","physique_lean","under_eye"],"price_inr":2499,"label":"Sponsored","partner":"Brand X","url":"https://example.com/p/band"},
+ {"id":"whey-fssai","name":"Whey protein (FSSAI-registered, unflavoured)","category":"protein_food","tags":["nonveg","veg","jain","muscle","arms","chest"],"price_inr":2199,"label":"Affiliate","partner":"Partner store","url":"https://example.com/p/whey","fssai":"10012345000123"},
+ {"id":"pea-protein","name":"Pea protein (FSSAI-registered, vegan)","category":"protein_food","tags":["vegan","muscle"],"price_inr":1999,"label":"Affiliate","partner":"Partner store","url":"https://example.com/p/pea","fssai":"10012345000456"},
+ {"id":"roasted-chana","name":"Roasted chana & makhana snack box","category":"food","tags":["veg","vegan","jain","nonveg","snack"],"price_inr":449,"label":"Own brand","partner":"Lumina","url":"https://example.com/p/snack"},
+ {"id":"spf50","name":"SPF 50 gel sunscreen","category":"skincare","tags":["skin_evenness","skin_glow","under_eye"],"price_inr":599,"label":"Sponsored","partner":"Brand Y","url":"https://example.com/p/spf"},
+ {"id":"niacinamide","name":"Niacinamide 5% serum","category":"skincare","tags":["skin_evenness"],"price_inr":549,"label":"Affiliate","partner":"Partner store","url":"https://example.com/p/niacin"},
+ {"id":"lip-balm","name":"Lip balm SPF 30","category":"skincare","tags":["lip_hydration","lip_definition"],"price_inr":249,"label":"Affiliate","partner":"Partner store","url":"https://example.com/p/lip"},
+ {"id":"brow-kit","name":"Brow grooming kit","category":"grooming","tags":["eyebrow_shape","eyebrow_arch"],"price_inr":399,"label":"Affiliate","partner":"Partner store","url":"https://example.com/p/brow"},
+ {"id":"beard-trimmer","name":"Beard trimmer with guides","category":"grooming","tags":["beard_shape"],"price_inr":1699,"label":"Sponsored","partner":"Brand Z","url":"https://example.com/p/trimmer"},
+ {"id":"posture-foam","name":"Foam roller","category":"equipment","tags":["posture","gentle","mobility"],"price_inr":699,"label":"Affiliate","partner":"Partner store","url":"https://example.com/p/roller"},
+ {"id":"fat-burner-x","name":"Thermogenic fat burner","category":"supplement_banned","tags":["core_abs"],"price_inr":1299,"label":"Sponsored","partner":"Blocked","url":"https://example.com/p/blocked"}
+]
