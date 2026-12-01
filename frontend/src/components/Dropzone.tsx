@@ -1,7 +1,7 @@
 import { Camera, ImagePlus, UserRound } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CameraCapture } from "./CameraCapture";
+import { CameraCapture, type CaptureInfo } from "./CameraCapture";
 import { cx } from "./ui";
 
 type Facing = "user" | "environment";
@@ -11,7 +11,13 @@ const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 /** Live camera needs getUserMedia, which browsers only expose on HTTPS or localhost. */
 const liveCameraAvailable = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && window.isSecureContext;
 
-export function Dropzone({ onFile, children, compact }: { onFile: (f: File) => void; children?: ReactNode; compact?: boolean }) {
+export function Dropzone({ onFile, children, compact, backgrounds }: {
+  onFile: (f: File, info?: CaptureInfo) => void;
+  children?: ReactNode;
+  compact?: boolean;
+  /** Offer live virtual backgrounds in the camera. */
+  backgrounds?: boolean;
+}) {
   const [over, setOver] = useState(false);
   const [camera, setCamera] = useState<Facing | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -76,7 +82,7 @@ export function Dropzone({ onFile, children, compact }: { onFile: (f: File) => v
       <input ref={nativeSelfie} type="file" accept={ACCEPT} capture="user" className="sr-only" tabIndex={-1} onChange={pick} />
 
       {camera && createPortal(
-        <CameraCapture key={camera} open onClose={() => setCamera(null)} onCapture={onFile} facing={camera}
+        <CameraCapture key={camera} open onClose={() => setCamera(null)} onCapture={onFile} facing={camera} backgrounds={backgrounds}
           title={camera === "user" ? "Take a selfie" : "Take a photo"} />,
         document.body,
       )}

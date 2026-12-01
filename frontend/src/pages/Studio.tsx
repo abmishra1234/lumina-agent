@@ -2,13 +2,16 @@ import { AnimatePresence, motion } from "motion/react";
 import { Cloud, Cpu, Download, History, Mic, RotateCcw, Share2, ShieldCheck, Sparkles, Star, Wand2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CompareSlider } from "../components/CompareSlider";
+import type { CaptureInfo } from "../components/CameraCapture";
 import { Dropzone } from "../components/Dropzone";
+import { FineTune } from "../components/FineTune";
 import { LoopStepper } from "../components/LoopStepper";
 import { PublishSheet } from "../components/PublishSheet";
+import { ScenePicker } from "../components/ScenePicker";
 import { Button, Meter, Segmented, Toggle, cx, inputCls, useToast } from "../components/ui";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app-context";
-import type { Candidate, Deficiency, HealthReport, Intensity, Plan, Selection, SessionView } from "../lib/types";
+import type { Candidate, Deficiency, HealthReport, Intensity, Look, Plan, PreviewResult, Selection, SessionView } from "../lib/types";
 import { vault } from "../lib/vault";
 
 const INTENSITIES: { value: Intensity; label: string }[] = [
@@ -21,7 +24,7 @@ const REGIONS = [
   { id: "background", label: "Keep the background" },
   { id: "sky", label: "Keep the sky" },
 ];
-const CREATIVE = ["relight", "cinematic_grade", "warmth", "background_blur", "subject_pop", "super_resolution", "colorize"];
+const CREATIVE = ["beauty_glow", "beauty_retouch", "relight", "cinematic_grade", "warmth", "background_blur", "subject_pop", "super_resolution", "colorize"];
 
 export default function Studio() {
   const toast = useToast();
@@ -30,6 +33,10 @@ export default function Studio() {
   const [busy, setBusy] = useState(false);
   const [cloud, setCloud] = useState(cloudDefault);
   const [keepExif, setKeepExif] = useState(false);
+  const [autoFix, setAutoFix] = useState(() => localStorage.getItem("lumina-autofix") !== "off");
+  const [looks, setLooks] = useState<string[]>([]);
+  const [phase, setPhase] = useState<"read" | "fix">("read");
+  useEffect(() => localStorage.setItem("lumina-autofix", autoFix ? "on" : "off"), [autoFix]);
 
   useEffect(() => {
     const sid = sessionStorage.getItem("lumina-session");
@@ -50,10 +57,23 @@ export default function Studio() {
     }
   };
 
-  const start = (f: File) => {
+  const start = (f: File, info?: CaptureInfo) => {
+    const dreamScene = info?.background === "scene";   // already blended into the photo at capture
     if (cloud && vault.isUnlocked())
       vault.logConsent({ purpose: "AI Mode analysis & rendering (cloud models)", items: ["photo"], destination: "Lumina ephemeral cloud (deleted ≤15 min)" });
-    run(() => api.createSession(f, { keepExif, cloud }));
+    run(async () => {
+      setPhase("read");
+      const v = await api.createSession(f, { keepExif, cloud, dreamScene });
+      if (!(autoFix || looks.length) || v.interrupt?.stage !== "select") return v;
+      sessionStorage.setItem("lumina-session", v.session_id);
+      setPhase("fix");
+      try {
+        return await api.select(v.session_id, { selections: [], protected: [], cloud_allowed: cloud, auto: autoFix, looks });
+      } catch (e) {
+        toast(`${(e as Error).message} You can pick fixes yourself below.`, "error");
+        return v;   // fall back to the manual Select step
+      }
+    });
   };
 
   const reset = () => {
@@ -76,9 +96,20 @@ export default function Studio() {
               hint={caps?.claude || caps?.gemini ? "Unlocks AI relighting, pose refinement and Dream Scenes. The photo is processed in memory and deleted within 15 minutes." : "No cloud models are configured on this server. Everything runs on the built-in skills."} />
             <Toggle checked={keepExif} onChange={setKeepExif} label="Keep photo metadata" hint="Off by default: location and camera data are removed on import." />
           </div>
+          <div className="mt-4 space-y-4 rounded-[var(--radius-pane)] border border-sun/25 bg-sun/[.04] p-5">
+            <Toggle checked={autoFix} onChange={setAutoFix} label="Auto-correct with AI"
+              hint="As soon as you add or take a photo, Lumina fixes the light, colour, skin and background for you. You still approve the result." />
+            <div>
+              <p className="text-sm font-medium">Pick your look <span className="font-normal text-haze">(optional, combine as many as you like)</span></p>
+              <LookPicker value={looks} onChange={setLooks} cloud={cloud} className="mt-3" />
+            </div>
+          </div>
         </div>
-        <Dropzone onFile={start}>
-          <p className="display text-2xl">{busy ? "Reading the light…" : "Start with any photo"}</p>
+        <Dropzone onFile={start} backgrounds>
+          <p className="display text-2xl">{busy ? (phase === "fix" ? "Auto-correcting your photo…" : "Reading the light…") : "Start with any photo"}</p>
+          {!busy && (autoFix || looks.length > 0) && (
+            <p className="-mt-2 text-sm text-sun">{[autoFix && "Auto-correct", looks.length > 0 && `${looks.length} look${looks.length > 1 ? "s" : ""}`].filter(Boolean).join(" + ")} will be applied</p>
+          )}
         </Dropzone>
       </section>
     );
@@ -108,13 +139,10 @@ function SelectStage({ view, report, suggested, busy, onRun }: { view: SessionVi
   const { caps } = useApp();
   const [sel, setSel] = useState<Record<string, Intensity>>(() => Object.fromEntries(suggested.map((s) => [s.id, s.intensity ?? "balanced"])));
   const [protect, setProtect] = useState<string[]>(view.protected);
-  const [cloud, setCloud] = useState(false);
-  const [scenes, setScenes] = useState<{ key: string; prompt: string; palette: number[][] }[]>([]);
+  const [cloud, setCloud] = useState(view.cloud_allowed ?? false);
+  const [looks, setLooks] = useState<string[]>([]);
   const [scene, setScene] = useState<string>("");
   const [scenePrompt, setScenePrompt] = useState("");
-  useEffect(() => {
-    api.scenes().then(setScenes).catch(() => {});
-  }, []);
 
   const groups = useMemo(() => {
     const g: Record<string, Deficiency[]> = {};
@@ -126,14 +154,16 @@ function SelectStage({ view, report, suggested, busy, onRun }: { view: SessionVi
   const autoBest = () => setSel(Object.fromEntries(report.auto_best.map((id) => [id, "balanced" as Intensity])));
   const dream = "dream_scene" in sel;
 
-  const submit = () =>
+  const submit = (auto = false) =>
     onRun(() =>
       api.select(view.session_id, {
-        selections: Object.entries(sel).map(([id, intensity]) => ({ id, intensity })),
-        protected: protect, cloud_allowed: cloud, scene_key: dream ? scene || undefined : undefined,
-        scene_prompt: dream ? scenePrompt || undefined : undefined,
+        selections: auto ? [] : Object.entries(sel).map(([id, intensity]) => ({ id, intensity })),
+        auto, looks,
+        protected: protect, cloud_allowed: cloud, scene_key: dream && !auto ? scene || undefined : undefined,
+        scene_prompt: dream && !auto ? scenePrompt || undefined : undefined,
       }),
     );
+  const count = Object.keys(sel).length + looks.length;
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.2fr_1fr]">
@@ -153,11 +183,23 @@ function SelectStage({ view, report, suggested, busy, onRun }: { view: SessionVi
         </div>
         {report.policy_note && <p className="mt-3 flex gap-2 rounded-xl bg-rose/10 p-3 text-sm text-rose"><ShieldCheck size={18} className="shrink-0" />{report.policy_note}</p>}
 
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-sun/30 bg-sun/[.06] p-3">
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="flex items-center gap-1.5 font-medium"><Sparkles size={15} className="text-sun" /> Auto-correct with AI</span>
+            <span className="block text-haze">One tap: Lumina picks every fix worth making and sets its strength{looks.length ? `, plus your ${looks.length} look${looks.length > 1 ? "s" : ""}` : ""}.</span>
+          </span>
+          <Button variant="sun" onClick={() => submit(true)} loading={busy}><Wand2 size={16} /> Auto-correct</Button>
+        </div>
+
         <div className="mt-4 flex items-center justify-between">
           <h2 className="font-semibold">What we found</h2>
-          <Button variant="quiet" className="!py-1 text-xs" onClick={autoBest}><Wand2 size={14} /> Auto-best</Button>
+          <Button variant="quiet" className="!py-1 text-xs" onClick={autoBest}><Wand2 size={14} /> Tick suggested</Button>
         </div>
         <div className="-mx-1 mt-2 flex-1 space-y-4 overflow-y-auto px-1 pb-2">
+          <div>
+            <p className="mb-2 text-xs text-haze">Your look (combine any)</p>
+            <LookPicker value={looks} onChange={setLooks} cloud={cloud} />
+          </div>
           {Object.entries(groups).map(([cat, items]) => (
             <div key={cat}>
               <p className="mb-2 text-xs text-haze">{cat}</p>
@@ -202,16 +244,8 @@ function SelectStage({ view, report, suggested, busy, onRun }: { view: SessionVi
             </button>
             {dream && (
               <div className="mt-3 space-y-3">
-                <div className="grid grid-cols-4 gap-2">
-                  {scenes.map((s) => (
-                    <button key={s.key} onClick={() => setScene(s.key)} aria-pressed={scene === s.key} title={s.prompt}
-                      className={cx("aspect-[4/5] rounded-xl p-1.5 text-left text-[11px] leading-tight text-paper ring-2 transition", scene === s.key ? "ring-sun" : "ring-transparent")}
-                      style={{ background: s.palette ? `linear-gradient(180deg, rgb(${s.palette[0]}), rgb(${s.palette[1]}))` : undefined }}>
-                      <span className="rounded bg-dusk-950/60 px-1">{s.key.replace(/_/g, " ")}</span>
-                    </button>
-                  ))}
-                </div>
-                <input className={inputCls} placeholder="Or describe your dream scene: Ladakh lake at sunrise" value={scenePrompt} onChange={(e) => setScenePrompt(e.target.value)} />
+                <ScenePicker value={scene} onChange={setScene} />
+                <input className={inputCls} placeholder="Or describe your own (cloud AI): Ladakh lake at sunrise" value={scenePrompt} onChange={(e) => setScenePrompt(e.target.value)} />
                 <p className="text-xs text-haze">Dream Scenes are labelled AI-edited, and captions never claim you were really there.</p>
               </div>
             )}
@@ -231,8 +265,8 @@ function SelectStage({ view, report, suggested, busy, onRun }: { view: SessionVi
         </div>
         <div className="mt-4 flex gap-3 border-t border-paper/10 pt-4">
           <Button variant="ghost" onClick={() => onRun(() => api.select(view.session_id, { selections: [], protected: [], cloud_allowed: false, end_session: true }))} disabled={busy}>Done</Button>
-          <Button variant="sun" className="flex-1" onClick={submit} loading={busy} disabled={!Object.keys(sel).length}>
-            {busy ? "Rendering…" : `Refine ${Object.keys(sel).length} ${Object.keys(sel).length === 1 ? "thing" : "things"}`}
+          <Button variant="sun" className="flex-1" onClick={() => submit()} loading={busy} disabled={!count}>
+            {busy ? "Rendering…" : `Refine ${count} ${count === 1 ? "thing" : "things"}`}
           </Button>
         </div>
       </div>
@@ -246,6 +280,7 @@ function FeedbackStage({ view, candidates, best, plan, busy, onRun }: { view: Se
   const [rating, setRating] = useState<number>(0);
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
+  const [tuned, setTuned] = useState<PreviewResult | null>(null);
   const c = candidates[pick];
 
   const listen = () => {
@@ -265,10 +300,11 @@ function FeedbackStage({ view, candidates, best, plan, busy, onRun }: { view: Se
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
       <div className="space-y-3">
-        <CompareSlider before={api.imageUrl(view.session_id, view.current_id, 1600)} after={api.imageUrl(view.session_id, c.image_id, 1600)} afterLabel={c.label} />
+        <CompareSlider before={api.imageUrl(view.session_id, view.current_id, 1600)}
+          after={api.imageUrl(view.session_id, tuned ? tuned.image_id : c.image_id, 1600)} afterLabel={tuned ? "Fine-tuned" : c.label} />
         <div className="grid grid-cols-3 gap-3">
           {candidates.map((cand, i) => (
-            <button key={cand.image_id} onClick={() => setPick(i)} aria-pressed={pick === i}
+            <button key={cand.image_id} onClick={() => { setPick(i); setTuned(null); }} aria-pressed={pick === i}
               className={cx("overflow-hidden rounded-2xl border-2 text-left transition", pick === i ? "border-sun" : "border-transparent opacity-80 hover:opacity-100")}>
               <img src={api.imageUrl(view.session_id, cand.image_id, 420)} alt={cand.label} className="aspect-[4/3] w-full bg-dusk-950 object-cover" />
               <span className="flex items-center justify-between bg-dusk-800 px-3 py-2 text-xs">
@@ -289,6 +325,8 @@ function FeedbackStage({ view, candidates, best, plan, busy, onRun }: { view: Se
           </div>
           {c.critic.reasons.map((r) => <p key={r} className="mt-2 text-xs text-rose">{r}</p>)}
         </div>
+        <FineTune key={`${pick}-${c.image_id}`} sessionId={view.session_id} plan={plan} candidateIndex={pick} candidate={c} busy={busy}
+          onPreview={setTuned} onKeep={(id) => onRun(() => api.feedback(view.session_id, { use_preview: id, rating: rating || undefined, text }))} />
         <details className="rounded-xl bg-dusk-950/40 p-3 text-sm">
           <summary className="cursor-pointer text-haze">How the agents chose skills ({plan.steps.length} steps{plan.uses_cloud ? ", cloud used" : ", all on-device"})</summary>
           <ol className="mt-3 space-y-2">
@@ -409,6 +447,42 @@ function VersionStrip({ view, busy, onRun }: { view: SessionView; busy: boolean;
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ looks */
+function LookPicker({ value, onChange, cloud, className }: { value: string[]; onChange: (v: string[]) => void; cloud: boolean; className?: string }) {
+  const { caps } = useApp();
+  const looks: Look[] = caps?.looks ?? [];
+  const cloudReady = Boolean(caps?.gemini);
+  if (!looks.length) return null;
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  const partial = looks.filter((l) => value.includes(l.id) && l.needs_cloud && !(cloud && cloudReady));
+  return (
+    <div className={className}>
+      <div className="flex flex-wrap gap-2">
+        {looks.map((l) => {
+          const on = value.includes(l.id);
+          return (
+            <button key={l.id} type="button" onClick={() => toggle(l.id)} aria-pressed={on} title={l.description}
+              className={cx("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
+                on ? "border-sun bg-sun text-dusk-900" : "border-paper/15 text-haze hover:border-sun/50 hover:text-paper")}>
+              {on && <span aria-hidden>✓</span>}{l.label}
+              {l.cloud_boost && <Cloud size={12} aria-label="Best with cloud AI" className={on ? "text-dusk-900/70" : "text-rose/80"} />}
+            </button>
+          );
+        })}
+      </div>
+      {value.length > 0 && (
+        <p className="mt-2 text-xs text-haze">{looks.filter((l) => value.includes(l.id)).map((l) => l.description).join(" · ")}</p>
+      )}
+      {partial.length > 0 && (
+        <p className="mt-2 text-xs text-rose">
+          {partial.map((l) => l.label).join(", ")} {partial.length > 1 ? "use" : "uses"} cloud AI for {partial.length > 1 ? "their" : "its"} lighting or pose.
+          {cloudReady ? " Turn on cloud models for the full effect; the rest still runs on-device." : " Cloud AI isn't configured on this server, so only the on-device part will run."}
+        </p>
+      )}
     </div>
   );
 }

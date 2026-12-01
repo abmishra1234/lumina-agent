@@ -109,8 +109,12 @@ def execute(state: AIState) -> dict:
     res = executor.execute_and_critique(_img(state, state["original_id"]), _img(state, state["current_id"]), state["plan"])
     cands = []
     for c in res["candidates"]:
+        for st in c["steps"]:
+            io = st.pop("_io", None)
+            if io is not None:
+                st["cache"] = [store.put(state["session_id"], Image.fromarray(a), {"kind": "step-cache"}).id for a in io]
         stored = store.put(state["session_id"], Image.fromarray(c["image"]), {"kind": "candidate"})
-        cands.append({"image_id": stored.id, "label": c["label"], "critic": c["critic"], "steps": c["steps"],
+        cands.append({"image_id": stored.id, "label": c["label"], "critic": c["critic"], "steps": c["steps"], "scale": c["scale"],
                       "what_changed": executor.what_changed(c["steps"], c["critic"])})
     return {"candidates": cands, "best_index": res["best_index"]}
 
@@ -131,6 +135,11 @@ def review(state: AIState) -> dict:
     if fb.get("checkout_version"):                       # undo / branch from history
         if any(v["id"] == fb["checkout_version"] for v in versions):
             current = fb["checkout_version"]
+    elif fb.get("use_preview"):                          # the user's fine-tuned version
+        meta = get_store().meta(state["session_id"], str(fb["use_preview"]))
+        if meta.get("kind") == "preview" and meta.get("final") and meta.get("base") == current:
+            cand = {"image_id": fb["use_preview"], "critic": meta["critic"], "what_changed": meta.get("summary", "Fine-tuned"),
+                    "steps": meta.get("steps", [])}
     elif not fb.get("reject"):
         idx = fb.get("choose_candidate")
         idx = state["best_index"] if idx is None else int(idx)

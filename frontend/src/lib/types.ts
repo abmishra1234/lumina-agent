@@ -38,14 +38,32 @@ export interface Candidate {
   image_id: string;
   label: string;
   critic: Critic;
-  steps: { task: string; label: string; skill: string | null; fallback_used: boolean; ms: number }[];
+  steps: { task: string; label: string; skill: string | null; fallback_used: boolean; ms: number; cache?: string[] }[];
   what_changed: string;
+  scale?: number;          // strength multiplier this candidate was rendered at
+}
+
+/** One step's fine-tune settings, sent to /preview. */
+export interface StepAdjustment {
+  index: number;
+  enabled: boolean;
+  strength: number;                      // 0..1
+  controls: Record<string, number>;      // 0..2 multipliers, 1 = as designed
+}
+
+export interface PreviewResult {
+  image_id: string;
+  critic: Critic;
+  what_changed: string;
+  notes: string[];
+  final: boolean;
 }
 
 export interface PlanStep {
   task: string;
   label: string;
   intensity: Intensity;
+  strength: number;
   skill: string;
   skill_name: string;
   tier: "device" | "cloud";
@@ -96,6 +114,7 @@ export interface SessionView {
   safety: { people_count: number; allow_identity_edits: boolean; source: string; notes?: string } | null;
   selections: Selection[];
   protected: string[];
+  cloud_allowed: boolean;
   feedback_summary: string;
   suggest_finish: boolean;
   story: { variants: StoryVariant[]; source: string; aspects: Record<string, string[]> } | null;
@@ -114,6 +133,30 @@ export interface Capabilities {
   ephemeral_ttl_minutes: number;
   taxonomy: Record<string, { category: string; label: string }>;
   creative: Record<string, { category: string; label: string }>;
+  looks: Look[];
+  controls: Record<string, { id: string; label: string }[]>;
+}
+
+/** A Dream Scene background: a built-in destination or the user's own upload. */
+export interface BackgroundTemplate {
+  key: string;
+  name: string;
+  place: string;
+  source: "builtin" | "custom";
+  ready: boolean;              // plate exists; built-ins are created once on first use
+  palette: number[][] | null;  // placeholder colours until the plate exists
+  prompt: string;
+}
+
+/** One-tap preset that bundles several refinements; any number can be combined. */
+export interface Look {
+  id: string;
+  label: string;
+  description: string;
+  tasks: string[];
+  needs_cloud: boolean;   // part of the look only runs on cloud models
+  cloud_boost: boolean;   // cloud models make it better, but it works on-device
+  identity: boolean;      // touches pose/face, so needs a single adult subject
 }
 
 export interface GapFeature {

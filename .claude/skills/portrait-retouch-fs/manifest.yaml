@@ -1,11 +1,12 @@
 id: portrait-retouch-fs
 name: Texture-preserving portrait retouch
-version: 1.0.0
+version: 1.1.0
 tasks:
 - blemishes
 - uneven_skin
 - under_eye
 - tired_look
+- beauty_retouch
 tier: device
 provider: opencv
 model: opencv-5.x classical pipeline
@@ -16,7 +17,7 @@ privacy_risk: 0.0
 eval:
   quality: 0.64
   identity: 0.93
-latency_ms: 150
+latency_ms: 600
 fallbacks: []
 intensities:
 - subtle

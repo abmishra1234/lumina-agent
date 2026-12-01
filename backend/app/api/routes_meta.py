@@ -5,7 +5,7 @@ from fastapi import APIRouter
 
 from app.agents.planner import score
 from app.config import get_settings
-from app.skills.registry import CREATIVE, TAXONOMY, load_skills
+from app.skills.registry import CONTROLS, CREATIVE, TAXONOMY, load_skills, looks_catalogue
 
 router = APIRouter(tags=["meta"])
 
@@ -23,7 +23,7 @@ def capabilities():
         "publish_dry_run": s.publish_dry_run,
         "meta_oauth": bool(s.meta_app_id), "linkedin_oauth": bool(s.linkedin_client_id),
         "identity_threshold": s.identity_threshold, "ephemeral_ttl_minutes": s.ephemeral_ttl_minutes,
-        "taxonomy": TAXONOMY, "creative": CREATIVE,
+        "taxonomy": TAXONOMY, "creative": CREATIVE, "looks": looks_catalogue(), "controls": CONTROLS,
     }
 
 

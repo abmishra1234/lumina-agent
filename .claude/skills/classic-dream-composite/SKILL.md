@@ -1,11 +1,15 @@
 ---
 name: classic-dream-composite
-description: Dream-Scene (offline preview) for Lumina Agent. Use when the Router binds a refinement step whose task is one of dream_scene.
+description: Dream-Scene destination compositor for Lumina Agent. Use when the Router binds a refinement step whose task is one of dream_scene.
 ---
 
-# Dream-Scene (offline preview)
+# Dream-Scene destination compositor
 
-Offline fallback: subject matte composited onto a procedurally generated scene backdrop with colour harmonisation. Labelled AI-edited.
+Places the person into a background template (a built-in destination plate or the user's own upload, see
+`backend/app/skills/scenes.py`) so it reads as one photograph: PP-HumanSeg person matte refined with a guided filter
+(hair edges), edge colour decontamination, plate cropped so its horizon meets the subject's eye line, lens-like depth of
+field scaled to subject size, grain matched to the photo, colour/exposure/light-direction harmonisation from the plate's
+light metadata, light wrap, and a contact shadow when feet are in frame. Labelled AI-edited.
 
 ## Contract
 - **Tasks:** `dream_scene`

@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import routes_advance, routes_ai, routes_coach, routes_meta, routes_publish, routes_share
+from app.api import routes_advance, routes_ai, routes_backgrounds, routes_coach, routes_meta, routes_publish, routes_share
 from app.config import get_settings
 from app.core.store import get_store
 
@@ -68,5 +68,5 @@ async def unhandled(request: Request, exc: Exception):  # never leak internals /
     return JSONResponse({"detail": "Something went wrong. Your images were not shared anywhere."}, status_code=500)
 
 
-for r in (routes_meta, routes_ai, routes_advance, routes_coach, routes_publish, routes_share):
+for r in (routes_meta, routes_ai, routes_backgrounds, routes_advance, routes_coach, routes_publish, routes_share):
     app.include_router(r.router, prefix=settings.api_prefix)

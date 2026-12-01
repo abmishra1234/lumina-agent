@@ -1,0 +1,21 @@
+id: beauty-glow
+name: Soft-glow beauty filter
+version: 1.0.0
+tasks:
+- beauty_glow
+tier: device
+provider: opencv
+model: opencv-5.x classical pipeline
+licence: Apache-2.0
+commercial_use: true
+cost: 0.0
+privacy_risk: 0.0
+eval:
+  quality: 0.66
+  identity: 0.97
+latency_ms: 250
+fallbacks: []
+intensities:
+- subtle
+- balanced
+- bold

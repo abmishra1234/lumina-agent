@@ -36,6 +36,33 @@ def available() -> bool:
     return get_settings().has_gemini and cloud_ok()
 
 
+def generate_image(prompt: str) -> Image.Image | None:
+    """Text-to-image, used only for background plates of public places.
+
+    No user photo or personal data is sent (just the destination description), so this
+    doesn't need a user's per-photo cloud consent; it does need Gemini to be configured.
+    """
+    client = _get_client()
+    if client is None:
+        return None
+    from google.genai import types
+
+    try:
+        resp = client.models.generate_content(
+            model=get_settings().gemini_image_model,
+            contents=[prompt],
+            config=types.GenerateContentConfig(response_modalities=["IMAGE", "TEXT"]),
+        )
+        for cand in resp.candidates or []:
+            for part in cand.content.parts or []:
+                if getattr(part, "inline_data", None) and part.inline_data.data:
+                    return Image.open(io.BytesIO(part.inline_data.data)).convert("RGB")
+        log.warning("gemini returned no image for a background plate")
+    except Exception as exc:
+        log.warning("gemini plate generation failed: %s", exc)
+    return None
+
+
 def edit_image(img: Image.Image, instruction: str, extra_images: list[Image.Image] | None = None) -> Image.Image | None:
     """Instruction-based image edit. Returns None on unavailability/failure (router falls back)."""
     client = _get_client()

@@ -131,6 +131,13 @@ def _face_crop(rgb: np.ndarray, face: tuple[int, int, int, int], size: int = 112
     return cv2.GaussianBlur(g, (0, 0), 2.2).astype(np.float32)   # suppress sensor noise; keep facial structure
 
 
+def _iou(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:
+    ix = max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]))
+    iy = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    return inter / float(a[2] * a[3] + b[2] * b[3] - inter + 1e-6)
+
+
 def identity_similarity(orig: np.ndarray, cand: np.ndarray) -> float | None:
     """Identity-preservation proxy (lighting-invariant structural correlation of face crops).
 
@@ -143,19 +150,27 @@ def identity_similarity(orig: np.ndarray, cand: np.ndarray) -> float | None:
     f2 = detect_faces(cand)
     x, y, w, h = f1[0]
     target = (int(x * sx), int(y * sy), int(w * sx), int(h * sy))
+    # Tone/colour edits don't move faces, but the detector's box jitters with brightness
+    # (and can lock onto a false "face" on small photos), so compare at the original
+    # location; when the detector finds the face elsewhere (crop, straighten, outpaint)
+    # compare there too and keep the better match. A genuinely changed or vanished face
+    # scores low at both.
+    boxes = [target]
     if f2:
-        # pick candidate face nearest to the original location
-        target = min(f2, key=lambda f: abs(f[0] - target[0]) + abs(f[1] - target[1]))
-    else:
-        return 0.5  # face vanished -> strong identity risk
-    a, b = _face_crop(orig, f1[0]), _face_crop(cand, target)
-    # gradient-domain correlation is robust to tone changes
+        near = min(f2, key=lambda f: abs(f[0] - target[0]) + abs(f[1] - target[1]))
+        if _iou(near, target) < 0.6:
+            boxes.append(near)
+    a = _face_crop(orig, f1[0])
     ga = cv2.Sobel(a, cv2.CV_32F, 1, 0) + cv2.Sobel(a, cv2.CV_32F, 0, 1)
-    gb = cv2.Sobel(b, cv2.CV_32F, 1, 0) + cv2.Sobel(b, cv2.CV_32F, 0, 1)
-    ga, gb = ga - ga.mean(), gb - gb.mean()
-    corr = float((ga * gb).sum() / (np.linalg.norm(ga) * np.linalg.norm(gb) + 1e-6))
+    ga = ga - ga.mean()
+    best = -1.0
+    for box in boxes:
+        b = _face_crop(cand, box)
+        gb = cv2.Sobel(b, cv2.CV_32F, 1, 0) + cv2.Sobel(b, cv2.CV_32F, 0, 1)   # gradients: robust to tone changes
+        gb = gb - gb.mean()
+        best = max(best, float((ga * gb).sum() / (np.linalg.norm(ga) * np.linalg.norm(gb) + 1e-6)))
     # map correlation (≈0.4 unrelated .. 1.0 identical) onto a cosine-like 0..1 scale
-    return round(float(np.clip(0.55 + 0.45 * (corr - 0.2) / 0.8, 0, 1)), 3)
+    return round(float(np.clip(0.55 + 0.45 * (best - 0.2) / 0.8, 0, 1)), 3)
 
 
 def change_heatmap(a: np.ndarray, b: np.ndarray) -> np.ndarray:

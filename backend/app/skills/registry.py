@@ -120,9 +120,45 @@ CREATIVE: dict[str, dict[str, str]] = {
     "background_blur": {"category": "Creative", "label": "Portrait bokeh"},
     "super_resolution": {"category": "Creative", "label": "Upscale 2x"},
     "subject_pop": {"category": "Creative", "label": "Subject pop"},
+    "beauty_retouch": {"category": "Creative", "label": "Beauty retouch"},
+    "beauty_glow": {"category": "Creative", "label": "Soft glow beauty filter"},
     "dream_scene": {"category": "Dream Scene", "label": "Embed in dream scene"},
     "colorize": {"category": "Restoration", "label": "Colourise"},
     "outpaint": {"category": "Composition", "label": "Extend canvas"},
+}
+
+# Fine-tune controls per skill: 0..2 multipliers on one aspect (1 = as designed), shown as
+# sliders after a round renders so the user can adjust before committing.
+CONTROLS: dict[str, list[dict[str, str]]] = {
+    "portrait-retouch-fs": [{"id": "smooth", "label": "Skin smoothing"}, {"id": "under_eye", "label": "Dark circles & puffiness"},
+                            {"id": "spots", "label": "Spot removal"}],
+    "beauty-glow": [{"id": "glow", "label": "Glow"}, {"id": "warmth", "label": "Warmth"}, {"id": "vignette", "label": "Vignette"}],
+    "classic-dream-composite": [{"id": "bg_blur", "label": "Background blur"}, {"id": "match", "label": "Match scene light"}],
+}
+
+# "Looks": one-tap presets that bundle several refinements. Users can combine
+# any number of them; overlapping tasks keep the strongest intensity.
+LOOKS: dict[str, dict] = {
+    "beauty_filter": {"label": "Beauty filter", "description": "Soft-glow lens look, warm flattering light and smoother skin",
+                      "tasks": {"beauty_glow": "balanced", "beauty_retouch": "balanced", "warmth": "subtle"}},
+    "studio_portrait": {"label": "Studio portrait", "description": "Soft key light on your face, background gently blurred",
+                        "tasks": {"relight": "balanced", "background_blur": "balanced", "subject_pop": "subtle", "beauty_retouch": "subtle"}},
+    "clean_background": {"label": "Clean background", "description": "Removes clutter and mess behind you",
+                         "tasks": {"clutter": "bold", "background_blur": "subtle"}},
+    "pro_headshot": {"label": "Pro headshot", "description": "LinkedIn-ready: even light, smooth skin, tidy framing",
+                     "tasks": {"relight": "balanced", "background_blur": "bold", "beauty_retouch": "balanced", "poor_framing": "subtle"}},
+    "natural_glow": {"label": "Natural glow", "description": "True skin tones, softer skin, fresher eyes",
+                     "tasks": {"color_cast": "subtle", "beauty_retouch": "balanced", "warmth": "subtle"}},
+    "golden_hour": {"label": "Golden hour", "description": "Warm, sunset-style light",
+                    "tasks": {"warmth": "bold", "relight": "subtle"}},
+    "cinematic": {"label": "Cinematic", "description": "Film-style colour grade with a subject that pops",
+                  "tasks": {"cinematic_grade": "balanced", "subject_pop": "balanced", "background_blur": "subtle"}},
+    "vivid": {"label": "Vivid colour", "description": "Richer, livelier colours",
+              "tasks": {"dull_colors": "balanced", "subject_pop": "subtle"}},
+    "crisp_hd": {"label": "Crisp HD", "description": "Less noise, sharper detail, 2x resolution",
+                 "tasks": {"noise": "subtle", "out_of_focus": "subtle", "super_resolution": "balanced"}},
+    "confident_pose": {"label": "Confident pose", "description": "Upright posture and a fresher expression",
+                       "tasks": {"stiff_stance": "balanced", "flat_expression": "subtle"}},
 }
 
 # Execution order to keep the plan conflict-free (RFP 6.1 Planner)
@@ -137,8 +173,9 @@ STAGE_ORDER = [
     ("light", {"low_light", "underexposure", "crushed_shadows", "overexposure", "blown_highlights", "harsh_flash",
                "backlit_subject", "uneven_face_lighting", "relight"}),
     ("colour", {"color_cast", "unnatural_skin_tone", "mixed_lighting", "dull_colors", "washed_out", "cinematic_grade", "warmth"}),
-    ("portrait", {"blemishes", "uneven_skin", "under_eye", "tired_look"}),
+    ("portrait", {"blemishes", "uneven_skin", "under_eye", "tired_look", "beauty_retouch"}),
     ("subject", {"dull_figure", "low_subject_contrast", "subject_pop"}),
+    ("finish", {"beauty_glow"}),
     ("background", {"background_blur"}),
     ("framing", {"poor_framing", "off_center", "empty_space"}),
     ("upscale", {"low_resolution", "super_resolution"}),
@@ -146,7 +183,7 @@ STAGE_ORDER = [
 
 # Refinements that change a person's identity-bearing appearance (RAI-01)
 IDENTITY_SENSITIVE = {"lost_pose", "slouching", "awkward_hands", "closed_eyes", "looking_away", "stiff_stance",
-                      "flat_expression", "tired_look", "blemishes", "uneven_skin", "under_eye"}
+                      "flat_expression", "tired_look", "blemishes", "uneven_skin", "under_eye", "beauty_retouch"}
 
 
 def stage_of(task: str) -> int:
@@ -154,6 +191,24 @@ def stage_of(task: str) -> int:
         if task in tasks:
             return i
     return len(STAGE_ORDER)
+
+
+def has_device_skill(task: str) -> bool:
+    return any(m.tier == "device" for m in skills_for_task(task))
+
+
+def looks_catalogue() -> list[dict]:
+    """Looks with the flags the UI needs to warn about cloud / identity limits."""
+    out = []
+    for key, look in LOOKS.items():
+        tasks = look["tasks"]
+        out.append({
+            "id": key, "label": look["label"], "description": look["description"], "tasks": list(tasks),
+            "needs_cloud": any(not has_device_skill(t) for t in tasks),
+            "cloud_boost": any(m.tier == "cloud" for t in tasks for m in skills_for_task(t)),
+            "identity": any(t in IDENTITY_SENSITIVE for t in tasks),
+        })
+    return out
 
 
 def describe(task: str) -> dict[str, str]:

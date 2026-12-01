@@ -1,5 +1,5 @@
 id: classic-dream-composite
-name: Dream-Scene (offline preview)
+name: Dream-Scene destination compositor
 version: 1.0.0
 tasks:
 - dream_scene

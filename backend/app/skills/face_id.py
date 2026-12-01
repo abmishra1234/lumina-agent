@@ -54,6 +54,31 @@ def _embeddings(rgb: np.ndarray) -> tuple[list[np.ndarray], int] | None:
     return [e for e, _ in out], out[0][1]
 
 
+def landmarks(rgb: np.ndarray) -> list[dict] | None:
+    """Faces with eye/mouth positions from YuNet, largest first; None when the model isn't installed."""
+    if not available():
+        return None
+    try:
+        det, _ = _models()
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        scale = min(1.0, 1280 / max(bgr.shape[:2]))
+        small = cv2.resize(bgr, None, fx=scale, fy=scale) if scale < 1.0 else bgr
+        det.setInputSize((small.shape[1], small.shape[0]))
+        _, faces = det.detect(small)
+    except cv2.error as exc:
+        log.warning("landmark detection failed: %s", exc)
+        return None
+    if faces is None:
+        return []
+    out = []
+    for f in sorted(faces, key=lambda f: -f[2] * f[3]):
+        f = f[:14] / scale
+        # YuNet order: box(4), right eye, left eye, nose tip, right mouth corner, left mouth corner
+        out.append({"box": tuple(int(v) for v in f[:4]), "eyes": ((f[4], f[5]), (f[6], f[7])),
+                    "mouth": ((f[10] + f[12]) / 2, (f[11] + f[13]) / 2), "mouth_w": abs(f[12] - f[10])})
+    return out
+
+
 def verify(selfie_rgb: np.ndarray, photo_rgb: np.ndarray) -> dict:
     """Return {"verified", "method", "confidence", "reason"}; never raises."""
     if not available():
